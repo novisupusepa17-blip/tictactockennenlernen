@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TIC TAC TOE KENNENLERNEN – DUEL CHALLENGE</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Fredoka & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk efek suara tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Canvas Confetti untuk perayaan kemenangan -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        /* Pengaturan Font dan Gaya Kustom Game */
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: radial-gradient(circle at top left, #1e1b4b, #0f172a 60%, #020617);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        h1, h2, h3, .font-game {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* Pola Bendera Jerman halus sebagai aksen */
+        .german-stripe {
+            height: 6px;
+            background: linear-gradient(90deg, #000000 0%, #000000 33.33%, #DD0000 33.33%, #DD0000 66.66%, #FFCE00 66.66%, #FFCE00 100%);
+        }
+
+        /* Animasi Pop-in Simbol X dan O */
+        @keyframes popSymbol {
+            0% { transform: scale(0) rotate(-25deg); opacity: 0; }
+            70% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-symbol {
+            animation: popSymbol 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Animasi Kotak Menang */
+        @keyframes winPulse {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(250, 204, 21, 0.7); }
+            50% { transform: scale(1.06); box-shadow: 0 0 35px rgba(250, 204, 21, 1); }
+        }
+        .winning-cell {
+            animation: winPulse 1.2s infinite ease-in-out;
+            background: linear-gradient(135deg, rgba(250, 204, 21, 0.25), rgba(234, 179, 8, 0.15)) !important;
+            border-color: #facc15 !important;
+        }
+
+        /* Tombol 3D Game */
+        .btn-game {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-game:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 0 rgba(0, 0, 0, 0.35);
+        }
+        .btn-game:active:not(:disabled) {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+        }
+
+        /* Animasi Floating Ilustrasi Start Screen */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-10px) rotate(2deg); }
+        }
+        .animate-float {
+            animation: floatSlow 4s ease-in-out infinite;
+        }
+
+        /* Toast Notification */
+        @keyframes slideDown {
+            0% { transform: translate(-50%, -120%); opacity: 0; }
+            15% { transform: translate(-50%, 0); opacity: 1; }
+            85% { transform: translate(-50%, 0); opacity: 1; }
+            100% { transform: translate(-50%, -120%); opacity: 0; }
+        }
+        .toast-active {
+            animation: slideDown 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Custom Scrollbar untuk Modal */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between selection:bg-amber-400 selection:text-slate-900">
+
+    <!-- Garis Aksen Bendera Jerman di Paling Atas -->
+    <div class="german-stripe w-full fixed top-0 left-0 z-50"></div>
+
+    <!-- TOAST NOTIFICATION (Pengganti Alert & Feedback Jawaban) -->
+    <div id="toast-container" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+        <div id="toast-box" class="px-6 py-3.5 rounded-2xl shadow-2xl border-2 font-bold text-base md:text-lg flex items-center gap-3 backdrop-blur-md">
+            <span id="toast-icon" class="text-2xl"></span>
+            <span id="toast-text">Notification</span>
+        </div>
+    </div>
+
+    <!-- OVERLAY PESAN RONDE (TIC TAC TOE! YOU WIN! / SERI) -->
+    <div id="round-banner" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm hidden flex-col items-center justify-center p-4 text-center">
+        <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-4 border-amber-400 rounded-3xl p-8 max-w-md w-full shadow-2xl transform scale-100 transition-all">
+            <div id="round-banner-emoji" class="text-6xl mb-3 animate-bounce">🏆</div>
+            <h2 id="round-banner-title" class="text-3xl md:text-4xl font-extrabold text-amber-400 tracking-wide mb-2">TIC TAC TOE! YOU WIN!</h2>
+            <p id="round-banner-subtitle" class="text-slate-200 text-lg font-medium mb-6">Bonus +20 Poin Kemenangan!</p>
+            <button onclick="showFinalScreen()" class="btn-game w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-lg uppercase tracking-wider cursor-pointer">
+                Lihat Hasil Akhir &rarr;
+            </button>
+        </div>
+    </div>
+
+    <!-- KONTEN UTAMA -->
+    <main class="flex-grow flex items-center justify-center p-4 sm:p-6 pt-8">
+        
+        <!-- ========================================================= -->
+        <!-- 1. HALAMAN PEMBUKA (START SCREEN)                         -->
+        <!-- ========================================================= -->
+        <section id="screen-start" class="w-full max-w-4xl mx-auto">
+            <div class="bg-slate-900/80 backdrop-blur-xl border border-slate-700/80 rounded-3xl p-6 sm:p-10 shadow-2xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                
+                <!-- Kolom Kiri: Judul, Subjudul & Ilustrasi Papan -->
+                <div class="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
+                    <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-xs sm:text-sm font-bold tracking-wider uppercase mb-4">
+                        🇩🇪 Deutsch A1 • Kennenlernen Edition
+                    </span>
+                    <h1 class="text-4xl sm:text-5xl font-extrabold tracking-tight leading-tight text-white mb-2">
+                        TIC TAC TOE <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-amber-300 to-rose-400">KENNENLERNEN</span>
+                    </h1>
+                    <p class="text-lg sm:text-xl font-semibold text-amber-300 italic mb-6">
+                        “Think Fast, Answer Smart, Win the Game!”
+                    </p>
+
+                    <!-- Ilustrasi Papan Tic Tac Toe dengan Simbol X dan O -->
+                    <div class="animate-float bg-slate-800/90 p-4 rounded-2xl border-2 border-slate-700 shadow-xl w-56 sm:w-64 mx-auto lg:mx-0">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="aspect-square rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-2xl sm:text-3xl font-black text-cyan-400">X</div>
+                            <div class="aspect-square rounded-xl bg-slate-700/50 flex items-center justify-center text-slate-500 text-sm font-bold">?</div>
+                            <div class="aspect-square rounded-xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-2xl sm:text-3xl font-black text-rose-400">O</div>
+                            <div class="aspect-square rounded-xl bg-slate-700/50 flex items-center justify-center text-slate-500 text-sm font-bold">?</div>
+                            <div class="aspect-square rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-2xl sm:text-3xl font-black text-cyan-400">X</div>
+                            <div class="aspect-square rounded-xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-2xl sm:text-3xl font-black text-rose-400">O</div>
+                            <div class="aspect-square rounded-xl bg-rose-500/20 border border-rose-400/50 flex items-center justify-center text-2xl sm:text-3xl font-black text-rose-400">O</div>
+                            <div class="aspect-square rounded-xl bg-slate-700/50 flex items-center justify-center text-slate-500 text-sm font-bold">?</div>
+                            <div class="aspect-square rounded-xl bg-cyan-500/30 border-2 border-amber-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-cyan-300 shadow-inner">X</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kolom Kanan: Form Input Peserta & Tombol Start -->
+                <div class="lg:col-span-6 bg-slate-800/70 border border-slate-700 rounded-2xl p-6 sm:p-7 shadow-inner">
+                    <h2 class="text-xl sm:text-2xl font-bold text-white mb-1">Siapkan Duel Kalian!</h2>
+                    <p class="text-slate-400 text-sm mb-5">Masukkan nama kedua peserta untuk memulai tantangan.</p>
+
+                    <div class="space-y-4">
+                        <!-- Input Peserta 1 -->
+                        <div>
+                            <label for="input-p1" class="block text-sm font-bold text-cyan-300 mb-1.5 flex items-center justify-between">
+                                <span>Peserta 1 (Simbol X)</span>
+                                <span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-xs font-black">X</span>
+                            </label>
+                            <input type="text" id="input-p1" maxlength="20" placeholder="Contoh: Lukas" 
+                                class="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-slate-700 focus:border-cyan-400 focus:outline-none text-white font-semibold placeholder-slate-500 transition">
+                        </div>
+
+                        <!-- Input Peserta 2 -->
+                        <div>
+                            <label for="input-p2" class="block text-sm font-bold text-rose-300 mb-1.5 flex items-center justify-between">
+                                <span>Peserta 2 (Simbol O)</span>
+                                <span class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-xs font-black">O</span>
+                            </label>
+                            <input type="text" id="input-p2" maxlength="20" placeholder="Contoh: Hanna" 
+                                class="w-full px-4 py-3 rounded-xl bg-slate-900 border-2 border-slate-700 focus:border-rose-400 focus:outline-none text-white font-semibold placeholder-slate-500 transition">
+                        </div>
+
+                        <!-- Pesan Error Validasi Nama -->
+                        <p id="start-error" class="text-rose-400 text-sm font-semibold hidden flex items-center gap-1.5">
+                            <span>⚠️</span> Kedua nama peserta wajib diisi sebelum memulai permainan!
+                        </p>
+
+                        <!-- Ringkasan Aturan Singkat -->
+                        <div class="bg-slate-900/80 rounded-xl p-3.5 border border-slate-700/70 text-xs text-slate-300 space-y-1">
+                            <p>• Jawab benar = <span class="text-emerald-400 font-bold">+10 Poin</span> & klaim kotak.</p>
+                            <p>• Jawab salah = <span class="text-rose-400 font-bold">0 Poin</span> & giliran berpindah.</p>
+                            <p>• Menang Tic Tac Toe = <span class="text-amber-400 font-bold">+20 Poin Bonus</span>!</p>
+                        </div>
+
+                        <!-- Tombol START -->
+                        <button id="btn-start" onclick="startGame()" 
+                            class="btn-game w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xl tracking-wider uppercase cursor-pointer mt-2">
+                            🚀 START DUEL
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 2. HALAMAN PAPAN PERMAINAN (GAME BOARD)                   -->
+        <!-- ========================================================= -->
+        <section id="screen-game" class="w-full max-w-3xl mx-auto hidden">
+            
+            <!-- Header Skor & Indikator Giliran -->
+            <div class="grid grid-cols-2 gap-3 sm:gap-5 mb-4">
+                <!-- Kartu Peserta 1 (X) -->
+                <div id="card-p1" class="relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/90 border-2 border-cyan-400 shadow-lg transition-all duration-300">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 overflow-hidden">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-cyan-400 shrink-0">
+                                X
+                            </div>
+                            <div class="truncate">
+                                <p class="text-xs text-cyan-300 font-bold uppercase tracking-wider">Peserta 1</p>
+                                <h3 id="display-p1-name" class="text-base sm:text-xl font-extrabold text-white truncate">Peserta 1</h3>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-[11px] text-slate-400 uppercase font-bold">Skor</p>
+                            <p id="display-p1-score" class="text-2xl sm:text-3xl font-black text-cyan-400">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Kartu Peserta 2 (O) -->
+                <div id="card-p2" class="relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/60 border-2 border-slate-700 opacity-75 transition-all duration-300">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 overflow-hidden">
+                            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-xl bg-rose-500/20 border border-rose-400 flex items-center justify-center text-2xl sm:text-3xl font-black text-rose-400 shrink-0">
+                                O
+                            </div>
+                            <div class="truncate">
+                                <p class="text-xs text-rose-300 font-bold uppercase tracking-wider">Peserta 2</p>
+                                <h3 id="display-p2-name" class="text-base sm:text-xl font-extrabold text-white truncate">Peserta 2</h3>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <p class="text-[11px] text-slate-400 uppercase font-bold">Skor</p>
+                            <p id="display-p2-score" class="text-2xl sm:text-3xl font-black text-rose-400">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Banner Indikator Giliran -->
+            <div id="turn-banner" class="mb-5 py-3 px-5 rounded-2xl bg-cyan-500/15 border border-cyan-400/50 text-center flex items-center justify-center gap-2.5 shadow-md transition-colors duration-300">
+                <span id="turn-badge" class="px-2.5 py-0.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-sm">GILIRAN X</span>
+                <p class="text-sm sm:text-base font-bold text-white">
+                    Saatnya <span id="turn-player-name" class="text-cyan-300 underline decoration-2 underline-offset-4">Peserta 1</span> memilih kotak!
+                </p>
+            </div>
+
+            <!-- Papan Tic Tac Toe 3x3 -->
+            <div class="bg-slate-900/90 border-2 border-slate-700/90 rounded-3xl p-4 sm:p-6 shadow-2xl max-w-md mx-auto">
+                <div id="ttt-board" class="grid grid-cols-3 gap-3 sm:gap-4">
+                    <!-- 9 Kotak akan di-render lewat JavaScript -->
+                </div>
+            </div>
+
+            <!-- Tombol Kontrol Bawah Papan -->
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <button onclick="toggleSound()" id="btn-sound" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-sm font-bold flex items-center gap-2 cursor-pointer transition">
+                    <span id="sound-icon">🔊</span> <span id="sound-text">Suara: ON</span>
+                </button>
+                <button onclick="resetToStart()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-rose-950/60 border border-slate-600 hover:border-rose-500/50 text-slate-300 hover:text-rose-300 text-sm font-bold flex items-center gap-2 cursor-pointer transition">
+                    🔄 Ganti Pemain / Restart
+                </button>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- 3. MODAL SOAL KUIS (POP-UP INTERAKTIF)                    -->
+        <!-- ========================================================= -->
+        <div id="quiz-modal" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md hidden items-center justify-center p-4 overflow-y-auto">
+            <div class="bg-slate-900 border-2 border-slate-700 rounded-3xl max-w-2xl w-full p-5 sm:p-8 shadow-2xl my-auto relative">
+                
+                <!-- Header Modal: Nomor Soal, Topik & Indikator Pemain -->
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <span id="quiz-number" class="px-3 py-1 rounded-xl bg-amber-400 text-slate-950 font-black text-xs sm:text-sm">
+                            SOAL #1
+                        </span>
+                        <span id="quiz-topic" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300 font-semibold text-xs">
+                            Begrüßung
+                        </span>
+                    </div>
+                    <div id="quiz-player-indicator" class="px-3.5 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-xs sm:text-sm font-bold flex items-center gap-2">
+                        <span>Menjawab:</span>
+                        <strong id="quiz-player-name" class="text-white">Peserta 1 (X)</strong>
+                    </div>
+                </div>
+
+                <!-- Pertanyaan -->
+                <div class="mb-6">
+                    <p class="text-xs uppercase tracking-wider text-slate-400 font-bold mb-1">Jawab pertanyaan berikut untuk mengklaim kotak:</p>
+                    <h3 id="quiz-question" class="text-xl sm:text-2xl font-bold text-white leading-snug">
+                        Pertanyaan bahasa Jerman akan muncul di sini...
+                    </h3>
+                </div>
+
+                <!-- 5 Pilihan Jawaban (A, B, C, D, E) -->
+                <div id="quiz-options" class="space-y-2.5 mb-6">
+                    <!-- Opsi A-E dirender via JS -->
+                </div>
+
+                <!-- Tombol Konfirmasi Jawaban -->
+                <button id="btn-submit-answer" onclick="submitQuizAnswer()" disabled
+                    class="btn-game w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 disabled:from-slate-700 disabled:to-slate-700 disabled:text-slate-500 disabled:shadow-none disabled:cursor-not-allowed text-slate-950 font-extrabold text-base sm:text-lg uppercase tracking-wider cursor-pointer transition">
+                    Pilih Jawaban Terlebih Dahulu
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- 4. HALAMAN HASIL AKHIR (FINAL RESULT SCREEN)              -->
+        <!-- ========================================================= -->
+        <section id="screen-final" class="w-full max-w-3xl mx-auto hidden">
+            <div class="bg-slate-900/90 backdrop-blur-xl border-2 border-amber-400/60 rounded-3xl p-6 sm:p-10 shadow-2xl text-center relative overflow-hidden">
+                
+                <!-- Badge Game Over -->
+                <div class="inline-block px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 font-black text-sm tracking-widest uppercase mb-3">
+                    GAME OVER
+                </div>
+
+                <!-- Judul Ucapan Selamat -->
+                <h1 id="final-congrats" class="text-2xl sm:text-4xl font-extrabold text-amber-400 tracking-wide mb-2">
+                    CONGRATULATIONS, WINNER!
+                </h1>
+
+                <!-- Nama Pemenang Besar -->
+                <div class="my-4 py-4 px-6 rounded-2xl bg-gradient-to-r from-amber-400/10 via-amber-400/20 to-amber-400/10 border border-amber-400/40">
+                    <p id="final-winner-label" class="text-xs sm:text-sm text-amber-200 uppercase font-bold tracking-widest mb-1">Pemenang Duel Challenge</p>
+                    <h2 id="final-winner-name" class="text-4xl sm:text-6xl font-black text-white tracking-tight drop-shadow">
+                        NAMA PEMENANG
+                    </h2>
+                </div>
+
+                <!-- Rincian Perbandingan Skor Akhir -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 my-6 text-left">
+                    <!-- Rincian Peserta 1 -->
+                    <div id="final-card-p1" class="p-5 rounded-2xl bg-slate-800/80 border-2 border-cyan-500/50">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-extrabold text-lg text-white flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-sm font-black">X</span>
+                                <span id="final-p1-name">Peserta 1</span>
+                            </span>
+                            <span id="final-p1-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">JUARA</span>
+                        </div>
+                        <div class="space-y-1.5 text-sm text-slate-300 border-t border-slate-700 pt-3">
+                            <div class="flex justify-between">
+                                <span>Poin Kuis:</span>
+                                <span id="final-p1-quiz" class="font-bold text-white">0</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Bonus Tic Tac Toe:</span>
+                                <span id="final-p1-bonus" class="font-bold text-amber-400">+0</span>
+                            </div>
+                            <div class="flex justify-between text-base font-black text-cyan-400 border-t border-slate-700 pt-2 mt-2">
+                                <span>TOTAL POIN:</span>
+                                <span id="final-p1-total">0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rincian Peserta 2 -->
+                    <div id="final-card-p2" class="p-5 rounded-2xl bg-slate-800/80 border-2 border-rose-500/50">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="font-extrabold text-lg text-white flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center text-sm font-black">O</span>
+                                <span id="final-p2-name">Peserta 2</span>
+                            </span>
+                            <span id="final-p2-badge" class="hidden px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">JUARA</span>
+                        </div>
+                        <div class="space-y-1.5 text-sm text-slate-300 border-t border-slate-700 pt-3">
+                            <div class="flex justify-between">
+                                <span>Poin Kuis:</span>
+                                <span id="final-p2-quiz" class="font-bold text-white">0</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Bonus Tic Tac Toe:</span>
+                                <span id="final-p2-bonus" class="font-bold text-amber-400">+0</span>
+                            </div>
+                            <div class="flex justify-between text-base font-black text-rose-400 border-t border-slate-700 pt-2 mt-2">
+                                <span>TOTAL POIN:</span>
+                                <span id="final-p2-total">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tombol Main Lagi -->
+                <div class="flex flex-col sm:flex-row gap-3 justify-center mt-6">
+                    <button onclick="playAgainSamePlayers()" class="btn-game py-3.5 px-7 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-extrabold text-base sm:text-lg uppercase tracking-wider cursor-pointer">
+                        🔁 Main Lagi (Pemain Sama)
+                    </button>
+                    <button onclick="resetToStart()" class="btn-game py-3.5 px-7 rounded-2xl bg-slate-800 border border-slate-600 text-white font-bold text-base sm:text-lg uppercase tracking-wider cursor-pointer">
+                        🏠 Menu Utama
+                    </button>
+                </div>
+
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer Edukasi -->
+    <footer class="text-center py-4 text-xs text-slate-500">
+        Media Pembelajaran Interaktif Bahasa Jerman (A1) • Thema: <span class="text-slate-400 font-semibold">Kennenlernen</span>
+    </footer>
+
+    <!-- ========================================================= -->
+    <!-- LOGIKA JAVASCRIPT & BANK SOAL BAHASA JERMAN A1            -->
+    <!-- ========================================================= -->
+    <script>
+        /**
+         * BANK SOAL BAHASA JERMAN TINGKAT PEMULA (A1)
+         * Tema: Kennenlernen (Perkenalan Diri)
+         * Mencakup: Begrüßung, Sich vorstellen, Name und Alter, Herkunft und Wohnort,
+         * Nationalität, Familie, Hobbys, Berufe, Zahlen, Einfache Fragen und Antworten.
+         */
+        const QUESTION_BANK = [
+            // 1. Begrüßung (Salam)
+            {
+                topic: "Begrüßung",
+                question: "Apa ucapan salam yang tepat dalam bahasa Jerman pada pagi hari?",
+                options: ["Guten Abend!", "Guten Morgen!", "Gute Nacht!", "Auf Wiedersehen!", "Tschüss!"],
+                answer: 1
+            },
+            {
+                topic: "Begrüßung",
+                question: "Saat berpisah dengan teman sebaya, ungkapan salam perpisahan santai yang sering digunakan adalah ...",
+                options: ["Guten Tag!", "Willkommen!", "Tschüss!", "Bitte schön!", "Entschuldigung!"],
+                answer: 2
+            },
+            {
+                topic: "Begrüßung",
+                question: "“Guten Abend!” diucapkan ketika waktu menunjukkan ...",
+                options: ["Pukul 07.00 pagi", "Pukul 12.00 siang", "Pukul 19.30 malam", "Saat hendak tidur lelap", "Saat baru bangun tidur"],
+                answer: 2
+            },
+            // 2. Sich vorstellen & Name (Memperkenalkan diri & Nama)
+            {
+                topic: "Name & Vorstellen",
+                question: "Lengkapi kalimat perkenalan berikut: “Hallo! Ich _____ Anna.”",
+                options: ["heißt", "heiße", "heißen", "bist", "seid"],
+                answer: 1
+            },
+            {
+                topic: "Name & Vorstellen",
+                question: "Bagaimana cara menanyakan nama seseorang secara sopan (formal) dalam bahasa Jerman?",
+                options: ["Wie alt sind Sie?", "Woher kommen Sie?", "Wie heißen Sie?", "Wo wohnen Sie?", "Was machen Sie?"],
+                answer: 2
+            },
+            {
+                topic: "Name & Vorstellen",
+                question: "“Mein Name _____ Lukas.” Kata kerja yang tepat untuk melengkapi kalimat tersebut adalah ...",
+                options: ["bin", "bist", "ist", "sind", "seid"],
+                answer: 2
+            },
+            // 3. Alter & Zahlen (Usia & Angka)
+            {
+                topic: "Alter & Zahlen",
+                question: "“Wie alt bist du?” — “Ich bin sechzehn Jahre alt.” Berapa usia orang tersebut?",
+                options: ["6 tahun", "16 tahun", "60 tahun", "17 tahun", "7 tahun"],
+                answer: 1
+            },
+            {
+                topic: "Zahlen",
+                question: "Hasil dari “zwölf + acht” dalam bahasa Jerman adalah ...",
+                options: ["achtzehn", "neunzehn", "zwanzig", "einundzwanzig", "dreizehn"],
+                answer: 2
+            },
+            {
+                topic: "Zahlen",
+                question: "Angka 15 dalam bahasa Jerman ditulis ...",
+                options: ["fünf", "fünfzig", "fünfzehn", "vierzehn", "sechzehn"],
+                answer: 2
+            },
+            // 4. Herkunft und Wohnort (Asal dan Tempat Tinggal)
+            {
+                topic: "Herkunft",
+                question: "“_____ kommst du?” — “Ich komme aus Indonesien.” Kata tanya yang tepat adalah ...",
+                options: ["Wo", "Wohin", "Woher", "Wer", "Was"],
+                answer: 2
+            },
+            {
+                topic: "Wohnort",
+                question: "“Wo wohnst du?” — Jawaban yang paling tepat adalah ...",
+                options: ["Ich komme aus Berlin.", "Ich wohne in Jakarta.", "Ich bin Student.", "Ich heiße Tim.", "Ich spiele Fußball."],
+                answer: 1
+            },
+            {
+                topic: "Herkunft & Wohnort",
+                question: "Lengkapi kalimat berikut: “Maria kommt _____ Deutschland, aber sie wohnt _____ Wien.”",
+                options: ["in / aus", "aus / in", "nach / bei", "von / zu", "aus / nach"],
+                answer: 1
+            },
+            // 5. Nationalität (Kebangsaan)
+            {
+                topic: "Nationalität",
+                question: "Jika seseorang berasal dari Jerman (Deutschland), maka kebangsaannya adalah ...",
+                options: ["Engländer", "Franzose", "Deutscher / Deutsche", "Spanier", "Italiener"],
+                answer: 2
+            },
+            {
+                topic: "Nationalität",
+                question: "“Welche Sprache sprichst du?” — “Ich spreche _____.”",
+                options: ["Deutschland", "Indonesien", "Deutsch und Englisch", "Jakarta", "Studentin"],
+                answer: 2
+            },
+            // 6. Familie (Keluarga)
+            {
+                topic: "Familie",
+                question: "Apa arti kata “die Geschwister” dalam bahasa Indonesia?",
+                options: ["Orang tua", "Kakek dan nenek", "Saudara kandung", "Paman dan bibi", "Sepupu"],
+                answer: 2
+            },
+            {
+                topic: "Familie",
+                question: "“Das ist meine Mutter und das ist mein _____.” Pasangan kata yang tepat adalah ...",
+                options: ["Bruder", "Vater", "Opa", "Onkel", "Sohn"],
+                answer: 1
+            },
+            {
+                topic: "Familie",
+                question: "“Hast du Geschwister?” — “Ja, ich habe _____ Bruder und _____ Schwester.”",
+                options: ["ein / eine", "einen / eine", "eine / einen", "ein / ein", "einen / ein"],
+                answer: 1
+            },
+            // 7. Hobbys (Hobi)
+            {
+                topic: "Hobbys",
+                question: "“Was sind deine Hobbys?” — “Ich _____ gern Musik und _____ Bücher.”",
+                options: ["lese / höre", "höre / lese", "spiele / schwimme", "koche / tanze", "fahre / mache"],
+                answer: 1
+            },
+            {
+                topic: "Hobbys",
+                question: "Kata kerja yang tepat untuk melengkapi “Ich spiele gern _____” adalah ...",
+                options: ["Bücher", "Musik", "Fußball", "Fahrrad", "Kino"],
+                answer: 2
+            },
+            // 8. Berufe (Pekerjaan)
+            {
+                topic: "Berufe",
+                question: "“Was bist du von Beruf?” — “Ich arbeite in der Schule. Ich bin _____.”",
+                options: ["Arzt", "Lehrer", "Koch", "Ingenieur", "Polizist"],
+                answer: 1
+            },
+            {
+                topic: "Berufe",
+                question: "Bentuk profesi feminin (perempuan) dari kata “der Student” adalah ...",
+                options: ["die Studente", "die Studentin", "das Student", "die Studenten", "der Studentin"],
+                answer: 1
+            },
+            // 9. Einfache Fragen und Antworten (Pertanyaan & Jawaban Sederhana)
+            {
+                topic: "Fragen & Antworten",
+                question: "“Wie geht es dir?” — Jawaban yang menunjukkan kabar baik adalah ...",
+                options: ["Es tut mir leid.", "Danke, mir geht es sehr gut!", "Ich bin 17 Jahre alt.", "Ich wohne in Bandung.", "Auf Wiedersehen!"],
+                answer: 1
+            },
+            {
+                topic: "Fragen & Antworten",
+                question: "“Freut mich, dich kennenzulernen!” memiliki arti ...",
+                options: ["Sampai jumpa besok!", "Siapa nama lengkapmu?", "Senang berkenalan denganmu!", "Dari mana asalmu?", "Apa hobimu di akhir pekan?"],
+                answer: 2
+            },
+            {
+                topic: "Fragen & Antworten",
+                question: "“Bist du Schüler?” — Jawaban negatif yang benar adalah ...",
+                options: ["Ja, ich bin Schüler.", "Nein, ich bin Student.", "Danke, gut.", "Ich heiße Paul.", "Aus Deutschland."],
+                answer: 1
+            }
+        ];
+
+        // Kombinasi 8 Garis Kemenangan Tic Tac Toe
+        const WIN_COMBINATIONS = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Horizontal
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Vertikal
+            [0, 4, 8], [2, 4, 6]             // Diagonal
+        ];
+
+        // State Utama Permainan
+        let gameState = {
+            p1Name: "",
+            p2Name: "",
+            p1QuizScore: 0,
+            p2QuizScore: 0,
+            p1BonusScore: 0,
+            p2BonusScore: 0,
+            currentTurn: 1, // 1 untuk Peserta 1 (X), 2 untuk Peserta 2 (O)
+            board: Array(9).fill(null), // null, 'X', atau 'O'
+            selectedCellIndex: null,
+            usedQuestionIndices: [],
+            currentQuestion: null,
+            selectedOptionIndex: null,
+            questionCounter: 0,
+            isGameOver: false,
+            soundEnabled: true
+        };
+
+        // =========================================================
+        // SISTEM AUDIO EFEK SUARA (TONE.JS)
+        // =========================================================
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            }
+        }
+
+        function playSound(type) {
+            if (!gameState.soundEnabled) return;
+            try {
+                initAudio();
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const now = Tone.now();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n", now);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synth.triggerAttackRelease("C6", "8n", now + 0.12);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("E3", "16n", now);
+                    synth.triggerAttackRelease("Eb3", "8n", now + 0.15);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease(["C5", "E5", "G5"], "16n", now);
+                    synth.triggerAttackRelease(["D5", "F#5", "A5"], "16n", now + 0.15);
+                    synth.triggerAttackRelease(["E5", "G#5", "B5"], "16n", now + 0.30);
+                    synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "2n", now + 0.45);
+                } else if (type === 'draw') {
+                    synth.triggerAttackRelease(["G4", "C5"], "8n", now);
+                    synth.triggerAttackRelease(["F4", "B4"], "4n", now + 0.2);
+                }
+            } catch (e) {
+                console.warn("Audio fallback:", e);
+            }
+        }
+
+        function toggleSound() {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            document.getElementById('sound-icon').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+            document.getElementById('sound-text').textContent = gameState.soundEnabled ? 'Suara: ON' : 'Suara: OFF';
+            if (gameState.soundEnabled) playSound('click');
+        }
+
+        // =========================================================
+        // NOTIFIKASI TOAST (PENGGANTI ALERT)
+        // =========================================================
+        let toastTimeout = null;
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const box = document.getElementById('toast-box');
+            const icon = document.getElementById('toast-icon');
+            const text = document.getElementById('toast-text');
+
+            // Reset animasi
+            container.classList.remove('hidden', 'toast-active');
+            void container.offsetWidth; // Trigger reflow
+
+            if (type === 'correct') {
+                box.className = "px-6 py-3.5 rounded-2xl shadow-2xl border-2 font-bold text-base md:text-lg flex items-center gap-3 backdrop-blur-md bg-emerald-950/90 border-emerald-400 text-emerald-300";
+                icon.textContent = "✅";
+            } else if (type === 'wrong') {
+                box.className = "px-6 py-3.5 rounded-2xl shadow-2xl border-2 font-bold text-base md:text-lg flex items-center gap-3 backdrop-blur-md bg-rose-950/90 border-rose-400 text-rose-300";
+                icon.textContent = "❌";
+            } else {
+                box.className = "px-6 py-3.5 rounded-2xl shadow-2xl border-2 font-bold text-base md:text-lg flex items-center gap-3 backdrop-blur-md bg-slate-900/95 border-amber-400 text-amber-300";
+                icon.textContent = "💡";
+            }
+
+            text.textContent = message;
+            container.classList.add('toast-active');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.classList.add('hidden');
+            }, 2600);
+        }
+
+        // =========================================================
+        // 1. LOGIKA START SCREEN
+        // =========================================================
+        function startGame() {
+            const p1Input = document.getElementById('input-p1').value.trim();
+            const p2Input = document.getElementById('input-p2').value.trim();
+            const errorEl = document.getElementById('start-error');
+
+            if (!p1Input || !p2Input) {
+                errorEl.classList.remove('hidden');
+                playSound('wrong');
+                return;
+            }
+
+            errorEl.classList.add('hidden');
+            playSound('click');
+
+            // Inisialisasi State Baru
+            gameState.p1Name = p1Input;
+            gameState.p2Name = p2Input;
+            resetGameStats();
+
+            // Tampilkan Nama di Papan
+            document.getElementById('display-p1-name').textContent = gameState.p1Name;
+            document.getElementById('display-p2-name').textContent = gameState.p2Name;
+
+            // Pindah Layar
+            switchScreen('screen-game');
+            renderBoard();
+            updateTurnUI();
+        }
+
+        function resetGameStats() {
+            gameState.p1QuizScore = 0;
+            gameState.p2QuizScore = 0;
+            gameState.p1BonusScore = 0;
+            gameState.p2BonusScore = 0;
+            gameState.currentTurn = 1;
+            gameState.board = Array(9).fill(null);
+            gameState.selectedCellIndex = null;
+            gameState.usedQuestionIndices = [];
+            gameState.currentQuestion = null;
+            gameState.selectedOptionIndex = null;
+            gameState.questionCounter = 0;
+            gameState.isGameOver = false;
+            updateScoreUI();
+        }
+
+        function switchScreen(screenId) {
+            ['screen-start', 'screen-game', 'screen-final'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(screenId).classList.remove('hidden');
+        }
+
+        // =========================================================
+        // 2. LOGIKA PAPAN TIC TAC TOE & UI GILIRAN
+        // =========================================================
+        function renderBoard(winningLine = []) {
+            const boardEl = document.getElementById('ttt-board');
+            boardEl.innerHTML = '';
+
+            gameState.board.forEach((cellValue, index) => {
+                const btn = document.createElement('button');
+                const isWinningCell = winningLine.includes(index);
+                
+                btn.className = `aspect-square rounded-2xl border-2 flex items-center justify-center text-5xl sm:text-6xl font-black transition-all duration-200 select-none ${
+                    cellValue === null 
+                        ? 'bg-slate-800/80 hover:bg-slate-700/90 border-slate-600 hover:border-amber-400 cursor-pointer hover:scale-[1.03] active:scale-95 shadow-md' 
+                        : 'bg-slate-800/40 border-slate-700 cursor-default'
+                } ${isWinningCell ? 'winning-cell' : ''}`;
+
+                if (cellValue === 'X') {
+                    btn.innerHTML = `<span class="text-cyan-400 drop-shadow-[0_0_12px_rgba(34,211,238,0.6)] animate-symbol">X</span>`;
+                } else if (cellValue === 'O') {
+                    btn.innerHTML = `<span class="text-rose-400 drop-shadow-[0_0_12px_rgba(251,113,133,0.6)] animate-symbol">O</span>`;
+                } else {
+                    // Nomor kotak samar sebagai panduan visual
+                    btn.innerHTML = `<span class="text-slate-600 text-lg font-bold">${index + 1}</span>`;
+                    if (!gameState.isGameOver) {
+                        btn.onclick = () => handleCellClick(index);
+                    }
+                }
+
+                boardEl.appendChild(btn);
+            });
+        }
+
+        function updateScoreUI() {
+            document.getElementById('display-p1-score').textContent = gameState.p1QuizScore;
+            document.getElementById('display-p2-score').textContent = gameState.p2QuizScore;
+        }
+
+        function updateTurnUI() {
+            const cardP1 = document.getElementById('card-p1');
+            const cardP2 = document.getElementById('card-p2');
+            const turnBanner = document.getElementById('turn-banner');
+            const turnBadge = document.getElementById('turn-badge');
+            const turnPlayerName = document.getElementById('turn-player-name');
+
+            if (gameState.currentTurn === 1) {
+                cardP1.className = "relative rounded-2xl p-3.5 sm:p-4 bg-slate-900 border-2 border-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)] transition-all duration-300 scale-[1.02]";
+                cardP2.className = "relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/50 border-2 border-slate-800 opacity-65 transition-all duration-300";
+                
+                turnBanner.className = "mb-5 py-3 px-5 rounded-2xl bg-cyan-500/15 border border-cyan-400/50 text-center flex items-center justify-center gap-2.5 shadow-md transition-colors duration-300";
+                turnBadge.className = "px-2.5 py-0.5 rounded-lg bg-cyan-400 text-slate-950 font-black text-sm";
+                turnBadge.textContent = "GILIRAN X";
+                turnPlayerName.className = "text-cyan-300 underline decoration-2 underline-offset-4";
+                turnPlayerName.textContent = gameState.p1Name;
+            } else {
+                cardP2.className = "relative rounded-2xl p-3.5 sm:p-4 bg-slate-900 border-2 border-rose-400 shadow-[0_0_20px_rgba(251,113,133,0.2)] transition-all duration-300 scale-[1.02]";
+                cardP1.className = "relative rounded-2xl p-3.5 sm:p-4 bg-slate-900/50 border-2 border-slate-800 opacity-65 transition-all duration-300";
+
+                turnBanner.className = "mb-5 py-3 px-5 rounded-2xl bg-rose-500/15 border border-rose-400/50 text-center flex items-center justify-center gap-2.5 shadow-md transition-colors duration-300";
+                turnBadge.className = "px-2.5 py-0.5 rounded-lg bg-rose-400 text-slate-950 font-black text-sm";
+                turnBadge.textContent = "GILIRAN O";
+                turnPlayerName.className = "text-rose-300 underline decoration-2 underline-offset-4";
+                turnPlayerName.textContent = gameState.p2Name;
+            }
+        }
+
+        // =========================================================
+        // 3. LOGIKA PEMILIHAN KOTAK & TAMPILAN SOAL KUIS
+        // =========================================================
+        function handleCellClick(index) {
+            if (gameState.isGameOver || gameState.board[index] !== null) return;
+
+            playSound('click');
+            gameState.selectedCellIndex = index;
+            openQuizModal();
+        }
+
+        function getNextRandomQuestion() {
+            // Reset bank soal jika semua sudah terpakai (pencegahan error)
+            if (gameState.usedQuestionIndices.length >= QUESTION_BANK.length) {
+                gameState.usedQuestionIndices = [];
+            }
+
+            let availableIndices = [];
+            for (let i = 0; i < QUESTION_BANK.length; i++) {
+                if (!gameState.usedQuestionIndices.includes(i)) {
+                    availableIndices.push(i);
+                }
+            }
+
+            const randomIdx = availableIndices[Math.floor(Math.random() * availableIndices.length)];
+            gameState.usedQuestionIndices.push(randomIdx);
+            return QUESTION_BANK[randomIdx];
+        }
+
+        function openQuizModal() {
+            gameState.questionCounter++;
+            gameState.selectedOptionIndex = null;
+            gameState.currentQuestion = getNextRandomQuestion();
+
+            // Update Header Modal
+            document.getElementById('quiz-number').textContent = `SOAL #${gameState.questionCounter}`;
+            document.getElementById('quiz-topic').textContent = gameState.currentQuestion.topic;
+
+            const playerIndicator = document.getElementById('quiz-player-indicator');
+            const playerNameEl = document.getElementById('quiz-player-name');
+
+            if (gameState.currentTurn === 1) {
+                playerIndicator.className = "px-3.5 py-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-xs sm:text-sm font-bold flex items-center gap-2";
+                playerNameEl.textContent = `${gameState.p1Name} (X)`;
+            } else {
+                playerIndicator.className = "px-3.5 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-300 text-xs sm:text-sm font-bold flex items-center gap-2";
+                playerNameEl.textContent = `${gameState.p2Name} (O)`;
+            }
+
+            // Tampilkan Pertanyaan
+            document.getElementById('quiz-question').textContent = gameState.currentQuestion.question;
+
+            // Render 5 Pilihan Jawaban (A, B, C, D, E)
+            const optionsContainer = document.getElementById('quiz-options');
+            optionsContainer.innerHTML = '';
+            const letters = ['A', 'B', 'C', 'D', 'E'];
+
+            gameState.currentQuestion.options.forEach((optText, idx) => {
+                const optBtn = document.createElement('button');
+                optBtn.type = 'button';
+                optBtn.id = `opt-btn-${idx}`;
+                optBtn.className = "w-full text-left p-3.5 sm:p-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border-2 border-slate-700 text-slate-100 font-semibold flex items-center gap-3.5 transition-all cursor-pointer";
+                optBtn.innerHTML = `
+                    <span class="w-8 h-8 rounded-xl bg-slate-700 text-slate-200 font-black flex items-center justify-center shrink-0 transition-colors" id="opt-badge-${idx}">
+                        ${letters[idx]}
+                    </span>
+                    <span class="text-sm sm:text-base">${optText}</span>
+                `;
+                optBtn.onclick = () => selectQuizOption(idx);
+                optionsContainer.appendChild(optBtn);
+            });
+
+            // Reset Tombol Submit
+            const submitBtn = document.getElementById('btn-submit-answer');
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Pilih Jawaban Terlebih Dahulu";
+
+            // Tampilkan Modal
+            const modal = document.getElementById('quiz-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function selectQuizOption(index) {
+            playSound('click');
+            gameState.selectedOptionIndex = index;
+
+            // Perbarui gaya visual opsi yang dipilih
+            for (let i = 0; i < 5; i++) {
+                const btn = document.getElementById(`opt-btn-${i}`);
+                const badge = document.getElementById(`opt-badge-${i}`);
+                if (i === index) {
+                    btn.className = "w-full text-left p-3.5 sm:p-4 rounded-2xl bg-amber-400/20 border-2 border-amber-400 text-white font-bold flex items-center gap-3.5 transition-all cursor-pointer shadow-md";
+                    badge.className = "w-8 h-8 rounded-xl bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0";
+                } else {
+                    btn.className = "w-full text-left p-3.5 sm:p-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border-2 border-slate-700 text-slate-200 font-semibold flex items-center gap-3.5 transition-all cursor-pointer";
+                    badge.className = "w-8 h-8 rounded-xl bg-slate-700 text-slate-200 font-black flex items-center justify-center shrink-0";
+                }
+            }
+
+            // Aktifkan Tombol Kirim Jawaban
+            const submitBtn = document.getElementById('btn-submit-answer');
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Kunci Jawaban ✔";
+        }
+
+        function submitQuizAnswer() {
+            if (gameState.selectedOptionIndex === null) return;
+
+            const isCorrect = gameState.selectedOptionIndex === gameState.currentQuestion.answer;
+            const modal = document.getElementById('quiz-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+
+            if (isCorrect) {
+                // JAWABAN BENAR: +10 Poin & Klaim Kotak
+                playSound('correct');
+                const symbol = gameState.currentTurn === 1 ? 'X' : 'O';
+                gameState.board[gameState.selectedCellIndex] = symbol;
+
+                if (gameState.currentTurn === 1) {
+                    gameState.p1QuizScore += 10;
+                } else {
+                    gameState.p2QuizScore += 10;
+                }
+
+                updateScoreUI();
+                showToast("Correct Answer! +10 Points", "correct");
+
+                // Cek Kemenangan atau Seri Tic Tac Toe
+                const winResult = checkTicTacToeWinner();
+                if (winResult) {
+                    handleRoundEnd(winResult.winner, winResult.line);
+                    return;
+                } else if (!gameState.board.includes(null)) {
+                    handleRoundEnd('DRAW', []);
+                    return;
+                } else {
+                    renderBoard();
+                }
+            } else {
+                // JAWABAN SALAH: 0 Poin & Kotak Tidak Diisi
+                playSound('wrong');
+                showToast("Wrong Answer! 0 Points", "wrong");
+            }
+
+            // Berpindah Giliran ke Peserta Berikutnya
+            gameState.currentTurn = gameState.currentTurn === 1 ? 2 : 1;
+            updateTurnUI();
+        }
+
+        // =========================================================
+        // 4. SISTEM KEMENANGAN TIC TAC TOE & SKOR AKHIR
+        // =========================================================
+        function checkTicTacToeWinner() {
+            for (const combo of WIN_COMBINATIONS) {
+                const [a, b, c] = combo;
+                if (
+                    gameState.board[a] &&
+                    gameState.board[a] === gameState.board[b] &&
+                    gameState.board[a] === gameState.board[c]
+                ) {
+                    return {
+                        winner: gameState.board[a], // 'X' atau 'O'
+                        line: combo
+                    };
+                }
+            }
+            return null;
+        }
+
+        function handleRoundEnd(result, winningLine) {
+            gameState.isGameOver = true;
+            renderBoard(winningLine);
+
+            const banner = document.getElementById('round-banner');
+            const emoji = document.getElementById('round-banner-emoji');
+            const title = document.getElementById('round-banner-title');
+            const subtitle = document.getElementById('round-banner-subtitle');
+
+            if (result === 'X' || result === 'O') {
+                playSound('win');
+                const winnerName = result === 'X' ? gameState.p1Name : gameState.p2Name;
+                
+                // Tambahkan Bonus Kemenangan 20 Poin
+                if (result === 'X') {
+                    gameState.p1BonusScore = 20;
+                } else {
+                    gameState.p2BonusScore = 20;
+                }
+
+                emoji.textContent = "🏆";
+                title.textContent = "TIC TAC TOE! YOU WIN!";
+                title.className = "text-3xl md:text-4xl font-extrabold text-amber-400 tracking-wide mb-2";
+                subtitle.innerHTML = `<strong class="text-white">${winnerName} (${result})</strong> berhasil membentuk 3 simbol sejajar dan meraih <span class="text-amber-300 font-bold">+20 Poin Bonus!</span>`;
+
+                // Efek Confetti
+                if (typeof confetti === 'function') {
+                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                }
+            } else {
+                // Hasil Ronde Seri (Semua kotak penuh tanpa 3 simbol sejajar)
+                playSound('draw');
+                emoji.textContent = "🤝";
+                title.textContent = "RONDE SERI!";
+                title.className = "text-3xl md:text-4xl font-extrabold text-cyan-400 tracking-wide mb-2";
+                subtitle.textContent = "Seluruh kotak telah terisi tanpa tiga simbol sejajar. Mari hitung total poin kuis!";
+            }
+
+            // Tampilkan Banner Ronde setelah jeda singkat agar animasi simbol terlihat
+            setTimeout(() => {
+                banner.classList.remove('hidden');
+                banner.classList.add('flex');
+            }, 900);
+        }
+
+        // =========================================================
+        // 5. HALAMAN HASIL AKHIR (FINAL RESULT)
+        // =========================================================
+        function showFinalScreen() {
+            playSound('click');
+            const banner = document.getElementById('round-banner');
+            banner.classList.add('hidden');
+            banner.classList.remove('flex');
+
+            const p1Total = gameState.p1QuizScore + gameState.p1BonusScore;
+            const p2Total = gameState.p2QuizScore + gameState.p2BonusScore;
+
+            // Isi Data Rincian Peserta 1
+            document.getElementById('final-p1-name').textContent = gameState.p1Name;
+            document.getElementById('final-p1-quiz').textContent = `${gameState.p1QuizScore} Poin`;
+            document.getElementById('final-p1-bonus').textContent = `+${gameState.p1BonusScore} Poin`;
+            document.getElementById('final-p1-total').textContent = `${p1Total} Poin`;
+
+            // Isi Data Rincian Peserta 2
+            document.getElementById('final-p2-name').textContent = gameState.p2Name;
+            document.getElementById('final-p2-quiz').textContent = `${gameState.p2QuizScore} Poin`;
+            document.getElementById('final-p2-bonus').textContent = `+${gameState.p2BonusScore} Poin`;
+            document.getElementById('final-p2-total').textContent = `${p2Total} Poin`;
+
+            // Reset Badge & Highlight Kartu
+            const badgeP1 = document.getElementById('final-p1-badge');
+            const badgeP2 = document.getElementById('final-p2-badge');
+            const cardP1 = document.getElementById('final-card-p1');
+            const cardP2 = document.getElementById('final-card-p2');
+
+            badgeP1.classList.add('hidden');
+            badgeP2.classList.add('hidden');
+            cardP1.className = "p-5 rounded-2xl bg-slate-800/80 border-2 border-cyan-500/40";
+            cardP2.className = "p-5 rounded-2xl bg-slate-800/80 border-2 border-rose-500/40";
+
+            const congratsEl = document.getElementById('final-congrats');
+            const labelEl = document.getElementById('final-winner-label');
+            const winnerNameEl = document.getElementById('final-winner-name');
+
+            // Bandingkan Total Poin Kedua Peserta
+            if (p1Total > p2Total) {
+                congratsEl.textContent = "CONGRATULATIONS, WINNER!";
+                labelEl.textContent = "Pemenang Duel Challenge (Simbol X)";
+                winnerNameEl.textContent = gameState.p1Name;
+                winnerNameEl.className = "text-4xl sm:text-6xl font-black text-cyan-400 tracking-tight drop-shadow";
+                badgeP1.classList.remove('hidden');
+                cardP1.className = "p-5 rounded-2xl bg-slate-800 border-2 border-amber-400 shadow-[0_0_25px_rgba(250,204,21,0.25)]";
+                triggerCelebrationConfetti();
+            } else if (p2Total > p1Total) {
+                congratsEl.textContent = "CONGRATULATIONS, WINNER!";
+                labelEl.textContent = "Pemenang Duel Challenge (Simbol O)";
+                winnerNameEl.textContent = gameState.p2Name;
+                winnerNameEl.className = "text-4xl sm:text-6xl font-black text-rose-400 tracking-tight drop-shadow";
+                badgeP2.classList.remove('hidden');
+                cardP2.className = "p-5 rounded-2xl bg-slate-800 border-2 border-amber-400 shadow-[0_0_25px_rgba(250,204,21,0.25)]";
+                triggerCelebrationConfetti();
+            } else {
+                // Total Poin Sama -> SERI
+                congratsEl.textContent = "PERTANDINGAN SEIMBANG!";
+                labelEl.textContent = "Hasil Akhir Duel Challenge";
+                winnerNameEl.textContent = "HASIL SERI!";
+                winnerNameEl.className = "text-4xl sm:text-6xl font-black text-amber-300 tracking-tight drop-shadow";
+            }
+
+            switchScreen('screen-final');
+        }
+
+        function triggerCelebrationConfetti() {
+            if (typeof confetti === 'function') {
+                confetti({ particleCount: 120, spread: 80, origin: { y: 0.55 } });
+            }
+        }
+
+        function playAgainSamePlayers() {
+            playSound('click');
+            resetGameStats();
+            switchScreen('screen-game');
+            renderBoard();
+            updateTurnUI();
+        }
+
+        function resetToStart() {
+            playSound('click');
+            document.getElementById('quiz-modal').classList.add('hidden');
+            document.getElementById('round-banner').classList.add('hidden');
+            switchScreen('screen-start');
+        }
+    </script>
+</body>
+</html>
